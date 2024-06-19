@@ -6,76 +6,42 @@ From [this answer](https://stackoverflow.com/questions/6556522/authentication-ve
 **Authorization** refers to rules that determine who is allowed to do what. E.g. Adam may be authorized to create and delete databases, while Usama is only authorized to read.
 
 ## Authentication in Ever Teams
-Authentication in Ever Teams is done by issuing [JWT tokens](https://jwt.io/).
+Authentication in Ever Teams is done by issuing [JWT tokens](https://jwt.io/) to interact with data from Gauzy API.
 
-### Authentication in the front-end
-1. For restricting certain modules which only need to be available to logged-in users, we can use the AuthGuard i.e. `./@core/auth/auth.guard`
-2. All modules which fall under the `/pages` route already have the `AuthGuard`. This is done in `app-routing.module.ts`
+## Login and session
+
+There are three ways to log in to Ever Teams
+
+### Login with passcode (One-time password : OTP)
+By providing your e-mail address, you will receive in your mailbox a secret code allowing you to connect
+
+### Login with password (credentials)
+With this option, you log in by entering your email address and password.
+
+### Login with socials
+
+You can logiin with social media such as Google, GitHub, Twitter, Facebook, ...
+
+The OAuth manager used is the (authjs)[https://authjs.dev/] package (NextAuth).
+Ever Teams lets you log in as well as register a new user account with social media.
+The authjs configuration is ready-to-use and uses a custom adapter that connects to the Gauzy APIs to enable you to acquire the token to interact with the data once logged in, create new users and link their social accounts (GitHub, Google, ...) with their Ever Teams account.
+
+To be able to use authjs some settings in .env file are required for providers (The OAuth providers such as Google) and decode OAuth session.
+The secret token should be configured as below : 
 ```
-{
- path: 'pages',
- loadChildren: () =>
- import('./pages/pages.module').then((m) => m.PagesModule),
- canActivate: [AuthGuard, AppModuleGuard]
-}
+# Next Auth configs
+AUTH_SECRET=your_random_secret_key
 ```
 
-### Authentication in the back-end
-1. In the backend, authentication is achieved through [Nestjs Passport Strategy](https://docs.nestjs.com/techniques/authentication#authentication).
-2. Any controller or route can be made "private" so that only logged-in users have access to it using AuthGuard from @nestjs/passport. This can be used before any controller or route. If used on a controller, all routes will become private.
- 
-Using AuthGuard for a controller:
-```
-@UseGuards(AuthGuard('jwt'))
-@Controller()
-export class CandidateController extends CrudController<Candidate>
-```
-
-Using AuthGuard for a single route:
-```
-@UseGuards(AuthGuard('jwt'))
-@Post('/emails')
-async createManyWithEmailsId(
-```
+Please see how to configure the variables for providers in sections below.
 
 ## Authorization in Gauzy
 1. Gauzy uses a basic custom implementation of [Role-based access control (RBAC)](https://en.wikipedia.org/wiki/Role-based_access_control) for Authorization. 
 2. In short, every user has a _'role'_ and each role has _'permissions'_.
-3. For any UI page, component, or backend API we can check permissions and conditionally enable/disable the pages/end-points.
+3. For any UI page, component, we can check permissions and conditionally enable/disable the pages/end-points or some features.
 
 ### Authorization in the front-end
-1. When a user logs in, the permissions are loaded & kept in the store. So to access the available permissions for a user we do not need to make an API call again. If the permissions change, the change is reflected in the next hard refresh of the page.
-2. There is a utility function `hasPermission` which can be used directly to check for permission.
-
-The utility function can be used like:
-```
-this.store.hasPermission(PermissionsEnum.PUBLIC_PAGE_EDIT);
-```
-
-It is recommended to subscribe to userRolePermissions in the store and use it like this:
-```
-this.store.userRolePermissions$
- .pipe(takeUntil(this._ngDestroy$))
- .subscribe(() => {
-   this.hasPermissionE = this.store.hasPermission(PermissionsEnum.ORG_EXPENSES_VIEW);
-  });
-```
-
-### Authorization in the back-end
-1. We can easily restrict APIs to only respond to users who have a certain permission using the `PermissionGuard` i.e. `api/src/app/shared/guards/auth/permission.guard.ts`
-2. If any controller or route has the PermissionGuard, the API will only be available when a user with that specific permission is logged in.
-3. It can be used like:
-```
-@UseGuards(PermissionGuard)
-@Permissions(PermissionsEnum.ORG_CANDIDATES_INTERVIEWERS_EDIT)
-@Delete('deleteBulkByInterviewId')
-async deleteBulkByInterviewId( ...
-```
-
-#### Important note about using roles directly for Authorization!
-Though there are RoleGuards available in both front-end & back-end it is highly recommended NOT to use them unless totally required. 
-Also, any condition like `role === RolesEnum.ADMIN` etc. should be thought through, double-checked and avoided at all costs, unless absolutely necessary, any such condition should go through a stringent review.
-
+When a user logs in, the permissions are loaded & kept in the store/cookies. So to access the available permissions for a user we do not need to make an API call again. If the permissions change, the change is reflected in the next hard refresh of the page.
 
 ***
 
